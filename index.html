@@ -40,6 +40,9 @@ p,.tx{text-wrap:pretty}
 #bub .acts{display:flex;gap:10px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap}
 #bub .ch{flex:1 1 180px;font-size:16px;font-weight:bold;background:var(--cream);border:3px solid var(--navy);color:var(--navy);border-radius:12px;padding:9px 12px;text-align:left}
 #bub .ch:hover{background:var(--sage)}
+#bub .bk{font-size:16px;font-weight:bold;background:#EBE7C5;color:#003359;border:0;border-radius:12px;padding:10px 16px;box-shadow:0 4px 0 #c9c4a0;margin-right:auto}
+#bub .acts{display:flex;gap:10px;justify-content:flex-end}
+#cast .rig.pc{pointer-events:auto;cursor:pointer}
 #bub .nx{font-size:16px;font-weight:bold;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:10px 18px;box-shadow:0 4px 0 #001a2e}
 /* panels */
 .panel{position:absolute;left:30px;top:24px;width:660px;height:500px;background:#fff;border-radius:22px;box-shadow:0 10px 0 rgba(0,51,89,.12),0 0 0 3px var(--navy);overflow:hidden;z-index:10}
@@ -345,7 +348,7 @@ function feel(k,emote=true){curFeel=k;const f=FEEL[k];
 
 /* ---------- cast ---------- */
 const SC=.7;const cast={};
-function spawn(id,x,o={}){const r=makeRig(id,o.sc||SC);cast[id]=r;r.el.style.left=x+'px';(o.parent||$('cast')).appendChild(r.el);
+function spawn(id,x,o={}){const r=makeRig(id,o.sc||SC);cast[id]=r;if(id==='lily'||id==='dog')r.el.classList.add('pc');r.el.style.left=x+'px';(o.parent||$('cast')).appendChild(r.el);
   if(o.x)r.expr(o.x);return r;}
 function enter(id,x,o={}){let r=cast[id];
   if(!r){r=spawn(id,o.from==='left'?-300:1340,o);r.el.offsetWidth;}
@@ -366,7 +369,7 @@ function placeBubble(who,minX){const B=$('bub');const r=cast[who];const ar=app.g
   const w=B.offsetWidth;let left=Math.max(minX??20,Math.min(1260-w,cx-w/2));top=Math.max(74,top);
   B.style.left=left+'px';B.style.top=top+'px';
   const t=B.querySelector('.tail');if(t)t.style.left=Math.max(20,Math.min(w-50,cx-left-15))+'px';}
-let sayQ=Promise.resolve();
+let sayQ=Promise.resolve();const HIST=[];let lastLily='';
 function say(who,text,choices,o={}){if(o.nb)return say0(who,text,choices,o);const p=sayQ.then(()=>say0(who,text,choices,o));sayQ=p.catch(()=>{});return p;}
 function say0(who,text,choices,o={}){text=text.replace(/ ([^ ]+)$/,'\u00a0$1');if(choices)choices=choices.map(c=>c.replace(/ ([^ ]+)$/,'\u00a0$1'));
   return new Promise(res=>{if(!o.nb){blocking++;clearTimeout(tipT);}const B=$('bub');B.classList.remove('hide');
@@ -379,13 +382,22 @@ function say0(who,text,choices,o={}){text=text.replace(/ ([^ ]+)$/,'\u00a0$1');i
     const T=B.querySelector('.tx'),A=B.querySelector('.acts');
     T.style.visibility='hidden';T.textContent=text;placeBubble(who,o.minX);T.style.visibility='';T.textContent='';
     let i=0;clearInterval(typing);
+    if(who==='lily')lastLily=text;
+    const idx=o.nb?-1:HIST.push({who,text})-1;if(HIST.length>40){HIST.shift();}const I0=o.nb?-1:HIST.length-1;let view=I0;
+    const NM=B.querySelector('.nm');
+    const show=v=>{view=v;const h=HIST[v];const RR=CH[h.who];NM.innerHTML=RR?G(RR.name+'  ·  '+RR.role,'ls',15,C.navy):'';T.textContent=h.text;A.innerHTML='';
+      if(v>0){const k=el('button','','◂ BACK',A);k.className='bk';k.onclick=e=>{e.stopPropagation();snd('tap');show(v-1);};}
+      if(v===I0){if(choices&&choices.length)choices.forEach((c,ix)=>{const b=el('button','',c,A);b.className='ch';b.onclick=e=>{e.stopPropagation();snd('tap');fin(ix);};});
+        else{const b=el('button','','NEXT ▸',A);b.className='nx';b.onclick=e=>{e.stopPropagation();snd('tap');fin(0);};}}
+      else{const b=el('button','','NEXT ▸',A);b.className='nx';b.onclick=e=>{e.stopPropagation();snd('tap');show(v+1);};}
+      placeBubble(cast[h.who]?h.who:who,o.minX);};
     const done=()=>{clearInterval(typing);typing=null;T.textContent=text;if(cast[who]&&cast[who].state==='talk')cast[who].set('idle');
+      if(!o.nb){show(I0);return;}
       if(choices&&choices.length)choices.forEach((c,ix)=>{const b=el('button','',c,A);b.className='ch';b.onclick=e=>{e.stopPropagation();snd('tap');fin(ix);};});
-      else if(!o.nb){const b=el('button','','NEXT ▸',A);b.className='nx';b.onclick=e=>{e.stopPropagation();snd('tap');fin(0);};}
       placeBubble(who,o.minX);};
     typing=setInterval(()=>{i+=2;T.textContent=text.slice(0,i);if(i%6===0)snd('blip');if(i>=text.length)done();},22);
     const fin=ix=>{B.onclick=null;if(!o.nb)blocking--;B.classList.add('hide');res(ix);};
-    B.onclick=()=>{if(typing){done();return;}if(!(choices&&choices.length)&&!o.nb){snd('tap');fin(0);}};
+    B.onclick=()=>{if(typing){done();return;}if(o.nb)return;if(view<I0){snd('tap');show(view+1);return;}if(!(choices&&choices.length)){snd('tap');fin(0);}};
   });}
 function tip(who,text,ms=4200,minX=700){if(blocking)return;say(who,text,null,{nb:1,minX,w:380});clearTimeout(tipT);tipT=setTimeout(()=>{if(!blocking)$('bub').classList.add('hide');},ms);}
 function hideBub(){if(!blocking)$('bub').classList.add('hide');}
@@ -455,8 +467,13 @@ const signLabel=()=>`<div style="position:absolute;left:140px;top:110px;width:38
 function setBg(h){$('bg').innerHTML=h;}
 const ui=()=>$('ui');function clearUI(){ui().innerHTML='';}
 
+/* ---------- click Lily to hear her last line again; pet Biscuit (mouse only, a hidden treat) ---------- */
+$('cast').addEventListener('click',e=>{const r=e.target.closest('.rig');if(!r)return;
+  if(cast.lily&&r===cast.lily.el){if(blocking||!lastLily)return;e.stopPropagation();tip('lily',lastLily,4200,700);return;}
+  if(cast.dog&&r===cast.dog.el){e.stopPropagation();const d=cast.dog;if(d._pet||getComputedStyle(d.el).opacity==='0')return;d._pet=1;snd('woof');const prev=d.state;d.expr('happy');d.el.classList.add('hop');setTimeout(()=>{d.el.classList.remove('hop');d._pet=0;},560);}});
+
 /* ---------- keyboard play: arrows move the yellow ring, space presses it ---------- */
-const KBSEL='.fixme,.ch,.nx,[data-go],#startB,.jcard .btn,.mail:not(.gone),#b1,.kp button,#send,#phone,#mailT,#upd button,#m1,#m0,.opt,#again';
+const KBSEL='.fixme,.bk,.ch,.nx,[data-go],#startB,.jcard .btn,.mail:not(.gone),#b1,.kp button,#send,#phone,#mailT,#upd button,#m1,#m0,.opt,#again';
 let kbF=null,kbMode=null;
 const isVis=e=>e&&e.offsetParent!==null&&getComputedStyle(e).visibility!=='hidden';
 function kbList(){let L=[...document.querySelectorAll(KBSEL)].filter(isVis);
@@ -465,7 +482,7 @@ function kbList(){let L=[...document.querySelectorAll(KBSEL)].filter(isVis);
   return L.filter(e=>!bub.contains(e)||blocking>0);}
 function kbSet(e){if(kbF)kbF.classList.remove('kbf');kbF=e;if(e)e.classList.add('kbf');}
 function kbEnsure(){if(kbMode){kbSet(null);return;}const L=kbList();if(!L.length){kbSet(null);return;}
-  if(!kbF||!L.includes(kbF)){kbSet(L.find(e=>e.matches('[data-go],.nx'))||L.find(e=>e.matches('.ch'))||L.find(e=>e.matches('.btn'))||L[0]);}}
+  if(!kbF||!L.includes(kbF)){kbSet(L.find(e=>e.matches('[data-go],.nx'))||L.find(e=>e.matches('.kp button[data-k="4"]'))||L.find(e=>e.matches('.ch'))||L.find(e=>e.matches('.btn'))||L[0]);}}
 setInterval(kbEnsure,120);
 function kbMove(dx,dy){kbEnsure();if(!kbF)return;const L=kbList();const r=kbF.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let best=null,bd=1e9;
   L.forEach(e=>{if(e===kbF)return;const q=e.getBoundingClientRect(),x=q.left+q.width/2-cx,y=q.top+q.height/2-cy;const along=x*dx+y*dy;if(along<=4)return;const d=along+Math.abs(x*dy-y*dx)*2.5;if(d<bd){bd=d;best=e;}});
@@ -506,18 +523,18 @@ function title(){mode='title';$('hud').style.display='none';
 
 /* ================= INTRO: Lily walks right to left through the office ================= */
 const STOPS=[
- {room:'dave',id:'dave',line:"I'm Dave, team lead. I check each new loan and make its board card.",x2:'smug'},
- {room:'rex',id:'rex',line:"Rex, lender! I bring the loans in. Then I email Lily. A lot.",x2:'happy'},
- {room:'pat',id:'pat',line:"Pat, processor too. Tips and coffee, right here.",x2:'happy'},
- {room:'sam',id:'outside',line:"Sam, from the title company. I call when title, appraisal or flood is ready.",x2:'neutral'},
+ {room:'dave',id:'dave',line:"I'm Dave, the team lead. I check each new loan and make its board card.",x2:'smug'},
+ {room:'rex',id:'rex',line:"I'm Rex, the lender! I bring the loans in. Then I email Lily. A lot.",x2:'happy'},
+ {room:'pat',id:'pat',line:"I'm Pat, the other loan processor. Tips and coffee, right here.",x2:'happy'},
+ {room:'sam',id:'outside',line:"I'm Sam, from the title company. I call when title, appraisal or flood is ready.",x2:'neutral'},
  {room:'walt',id:'member',line:"I'm Walt, the member! I'm buying a farmhouse. This is Biscuit.",x2:'happy'},
- {room:'gus',id:'closer',line:"Gus, closer. When it's clear to close, I get it signed.",x2:'smug'}];
+ {room:'gus',id:'closer',line:"I'm Gus, the closer. When it's clear to close, I get it signed.",x2:'smug'}];
 async function walkIn(x){const L=cast.lily;L.el.style.transition='none';L.el.style.left='1340px';L.el.offsetWidth;L.el.style.transition='left 1.4s linear';L.set('walk');L.el.style.left=x+'px';await sleep(1420);L.set('idle');}
 async function walkOut(){const L=cast.lily;L.el.style.transition='left 1.5s linear';L.set('walk');L.el.style.left='-340px';await sleep(1520);L.set('idle');}
 async function intro(){mode='play';$('hud').style.display='flex';ST.step=-1;hud();midText('MEET THE TEAM');feel('control',false);clearUI();clearCast();
   setBg(ROOMS.start());spawn('lily',1340,{x:'happy'});
   await walkIn(540);cast.lily.wave();
-  await say('lily',"Hi! I'm Lily, a loan processor at Farm Credit. Walk with me and meet the team.",null,{x:'happy'});
+  await say('lily',"Hi! I'm Lily, the loan processor at Farm Credit. Walk with me and meet the team.",null,{x:'happy'});
   for(const s of STOPS){await walkOut();
     for(const k in cast)if(k!=='lily'){cast[k].el.remove();delete cast[k];}
     setBg(ROOMS[s.room]());if(s.room==='sam')el('div','position:absolute;inset:0;pointer-events:none',signLabel(),$('bg'));
